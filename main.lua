@@ -73,6 +73,20 @@ function ComicMeta:processFile(comic_file)
 
     logger.dbg("ComicMeta -> processFile comicInfo.metadata", comicInfo.metadata)
 
+    -- Parse the XML for all authors
+    local author_metadata = {
+        ["Writer"] = comicInfo.metadata.Writer,
+        ["Penciller"] = comicInfo.metadata.Penciller,
+        ["Inker"] = comicInfo.metadata.Inker,
+        ["Colorist"] = comicInfo.metadata.Colorist,
+        ["Letterer"] = comicInfo.metadata.Letterer,
+        ["CoverArtist"] = comicInfo.metadata.CoverArtist,
+        ["Editor"] = comicInfo.metadata.Editor,
+        ["Translator"] = comicInfo.metadata.Translator,
+    }
+
+    logger.dbg("ComicMeta -> processFile author_metadata", author_metadata)
+
     -- Parse the XML content and create a metadata table
     local metadata = {
         title = comicInfo.metadata.Title,
@@ -87,6 +101,69 @@ function ComicMeta:processFile(comic_file)
     logger.dbg("ComicMeta -> processFile metadata", metadata)
 
     -- Fixup metadata
+
+    -- Table to hold authors and their positions
+    local authors_table = {}
+    -- Table to hold author's names to sort alphabetically
+    local author_names = {}
+    -- List to hold intended author Titles order
+    local author_titles = {
+        "Writer",
+        "Penciller",
+        "Inker",
+        "Colorist",
+        "Letterer",
+        "CoverArtist",
+        "Editor",
+        "Translator",
+    }
+
+    -- Loop adds author and position to authors_table and author to author_names if not already in the tables; if already in authors_table, add position to value
+    for title_num = 1, #author_titles do
+        local title = author_titles[title_num]
+        local value = author_metadata[title]
+        if value ~= nil then
+            local authors = util.splitToArray(value, ",", false)
+            for i = 1, #authors do
+                local author = util.trim(authors[i])
+                if authors_table[author] == nil then
+                    if title == "CoverArtist" then
+                        authors_table[author] = "Cover Artist" -- Added space for aesthetic reasons
+                        table.insert(author_names, author)
+                    else
+                        authors_table[author] = title
+                        table.insert(author_names, author)
+                    end
+                else
+                    if title == "CoverArtist" then
+                        authors_table[author] = authors_table[author] .. ", " .. "Cover Artist"
+                    else
+                        authors_table[author] = authors_table[author] .. ", " .. title
+                    end
+                end
+            end
+        end
+    end
+
+    logger.dbg("ComicMeta -> processFile authors_table", authors_table)
+    logger.dbg("ComicMeta -> processFile author_names", author_names)
+
+    table.sort(author_names) -- Sort author_names alphabetically
+
+    local all_authors = ""
+
+    -- Concatenate and format all authors with positions together into one string
+    for i = 1, #author_names do
+        if #all_authors > 0 then
+            all_authors = all_authors .. "\n"
+        end
+        all_authors = all_authors .. author_names[i] .. " [" .. authors_table[author_names[i]] .. "]"
+    end
+
+    logger.dbg("ComicMeta -> processFile all_authors", all_authors)
+
+    metadata["authors"] = all_authors
+
     for key, value in pairs(metadata) do
         if key == "keywords" then
             local out = ""
